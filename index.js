@@ -1,34 +1,54 @@
-new Vue({
-  el: "#app",
+import { createApp } from 'vue';
+import './style.scss';
 
+// Регулярные выражения вынесены в константы
+const PATTERNS = {
+  oneWord: /^[A-Za-zА-яёЁ-]+$/,
+  twoWords: /^[A-Za-zА-яёЁ-]+ [A-Za-zА-яёЁ-]+$/,
+  capitalizePattern: /(^|[-\s])([a-zа-яё])/g
+};
+
+createApp({
   data: () => ({
     name: '',
-    showSuggest: true
+    showSuggest: true,
+    normalizedName: ''
   }),
 
   computed: {
     /**
     * Define what part of placeholder to show
+    * Чистая функция без побочных эффектов
     */
     formattedName() {
-      let oneWord = /^[A-zА-яёЁ-]+$/;
-      let twoWords = /^[A-zА-яёЁ-]+ [A-zА-яёЁ-]+$/;
-      //let threeWords = /^(?:[A-zА-яёЁ]+ ){2}[A-zА-яёЁ]+$/;
+      const name = this.normalizedName;
 
-      let field = this.$el.querySelector('.b-fields__name');
+      if (PATTERNS.oneWord.test(name)) {
+        return name + ' Имя Отчество';
+      } else if (PATTERNS.twoWords.test(name)) {
+        return name + ' Отчество';
+      } else if (name) {
+        return name;
+      }
+      return 'Фамилия Имя Отчество';
+    }
+  },
+
+  watch: {
+    /**
+    * Обработка побочных эффектов при изменении name
+    */
+    name(newValue) {
+      // Капитализация имени
+      this.normalizedName = this.capitalizeFirstLetter(newValue);
+
+      // Проверка переполнения текста выполняется асинхронно
       this.$nextTick(() => {
-        this.showSuggest = this.isTextOverflow(field);
-      })
-
-      this.name = this.capitalizeFirstLetter(this.name);
-
-      return oneWord.test(this.name) 
-        ? this.name + ' Имя Отчество'
-        : twoWords.test(this.name) 
-          ? this.name + ' Отчество' 
-          : this.name 
-            ? this.name 
-            : 'Фамилия Имя Отчество';
+        const field = this.$el.querySelector('.b-fields__name');
+        if (field) {
+          this.showSuggest = this.isTextOverflow(field);
+        }
+      });
     }
   },
 
@@ -37,27 +57,25 @@ new Vue({
     * Capitalize first letter of each word
     */
     capitalizeFirstLetter(str) {
-      let pattern = /(^|[-\s])([a-zа-яё])/g;
-      let normalizedName = str.toLowerCase();
-
-      normalizedName = normalizedName.replace(pattern, function($2){
-      	return $2.toUpperCase();
+      const normalizedName = str.toLowerCase();
+      return normalizedName.replace(PATTERNS.capitalizePattern, (match) => {
+        return match.toUpperCase();
       });
-
-      return normalizedName;
     },
 
     /**
     * Know if entered text is more than input width
     */
     isTextOverflow(field) {
-      let fieldWidth = field.clientWidth;
-      let fieldPaddingLeft = parseFloat(this.getElementPropertyValue(field, 'padding-left'));
-      let fieldPaddingRight = parseFloat(this.getElementPropertyValue(field, 'padding-right'));
-      let fieldInnerWidth = fieldWidth - fieldPaddingLeft - fieldPaddingRight;
+      const fieldWidth = field.clientWidth;
+      const fieldPaddingLeft = parseFloat(this.getElementPropertyValue(field, 'padding-left'));
+      const fieldPaddingRight = parseFloat(this.getElementPropertyValue(field, 'padding-right'));
+      const fieldInnerWidth = fieldWidth - fieldPaddingLeft - fieldPaddingRight;
 
-      let span = this.$refs.calculation;
-      let spanWidth = span.offsetWidth;
+      const span = this.$refs.calculation;
+      if (!span) return true;
+
+      const spanWidth = span.offsetWidth;
 
       return spanWidth <= fieldInnerWidth;
     },
@@ -66,7 +84,7 @@ new Vue({
     * Get any element property value
     */
     getElementPropertyValue(elm, property) {
-      return window.getComputedStyle(elm, null).getPropertyValue(property)
+      return window.getComputedStyle(elm, null).getPropertyValue(property);
     }
   }
-})
+}).mount('#app');
